@@ -1,0 +1,266 @@
+blueprint:
+  name: "IKEA Bilresa Scrollwheel Remote"
+  description: |
+    WYMAGANE: Przypisz encje przycisków (Button 1-9) w sekcji Hardware.
+    
+    Logika:
+    • TRYB 1: Prawy(1), Lewy(2), Klik(3)
+    • TRYB 2: Prawy(4), Lewy(5), Klik(6)
+    • TRYB 3: Prawy(7), Lewy(8), Klik(9)
+  domain: automation
+  input:
+    # --- TRYB 1 ---
+    m1_entity:
+      name: "Tryb 1: Urządzenie"
+      selector: { entity: {} }
+    m1_logic:
+      name: "Tryb 1: Logika"
+      selector:
+        select:
+          options:
+            - label: "Światło (Jasność +/-)"
+              value: "light_brightness"
+            - label: "Światło (Temp +/-)"
+              value: "light_temp"
+            - label: "Media (Głośność +/-)"
+              value: "media_volume"
+            - label: "Rolety (Otwórz/Zamknij)"
+              value: "cover_position"
+      default: "light_brightness"
+
+    # --- TRYB 2 ---
+    m2_entity:
+      name: "Tryb 2: Urządzenie"
+      default: []
+      selector: { entity: {} }
+    m2_logic:
+      name: "Tryb 2: Logika"
+      selector:
+        select:
+          options:
+            - label: "Światło (Jasność +/-)"
+              value: "light_brightness"
+            - label: "Światło (Temp +/-)"
+              value: "light_temp"
+            - label: "Media (Głośność +/-)"
+              value: "media_volume"
+            - label: "Rolety (Otwórz/Zamknij)"
+              value: "cover_position"
+      default: "media_volume"
+
+    # --- TRYB 3 ---
+    m3_entity:
+      name: "Tryb 3: Urządzenie"
+      default: []
+      selector: { entity: {} }
+    m3_logic:
+      name: "Tryb 3: Logika"
+      selector:
+        select:
+          options:
+            - label: "Światło (Jasność +/-)"
+              value: "light_brightness"
+            - label: "Światło (Temp +/-)"
+              value: "light_temp"
+            - label: "Media (Głośność +/-)"
+              value: "media_volume"
+            - label: "Rolety (Otwórz/Zamknij)"
+              value: "cover_position"
+      default: "light_temp"
+
+    # --- HARDWARE (Button Mapping) ---
+    btn_1:
+      name: "Button 1 (T1: Prawy)"
+      selector: { entity: { domain: event } }
+    btn_2:
+      name: "Button 2 (T1: Lewo)"
+      selector: { entity: { domain: event } }
+    btn_3:
+      name: "Button 3 (T1: Klik)"
+      selector: { entity: { domain: event } }
+
+    btn_4:
+      name: "Button 4 (T2: Prawy)"
+      default: []
+      selector: { entity: { domain: event } }
+    btn_5:
+      name: "Button 5 (T2: Lewo)"
+      default: []
+      selector: { entity: { domain: event } }
+    btn_6:
+      name: "Button 6 (T2: Klik)"
+      default: []
+      selector: { entity: { domain: event } }
+
+    btn_7:
+      name: "Button 7 (T3: Prawy)"
+      default: []
+      selector: { entity: { domain: event } }
+    btn_8:
+      name: "Button 8 (T3: Lewo)"
+      default: []
+      selector: { entity: { domain: event } }
+    btn_9:
+      name: "Button 9 (T3: Klik)"
+      default: []
+      selector: { entity: { domain: event } }
+
+    sensitivity:
+      name: "Czułość (%)"
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 50
+          unit_of_measurement: "%"
+
+mode: queued
+max: 20
+
+trigger:
+  # Tryb 1
+  - platform: state
+    entity_id: !input btn_1
+    id: "t1_right"
+  - platform: state
+    entity_id: !input btn_2
+    id: "t1_left"
+  - platform: state
+    entity_id: !input btn_3
+    id: "t1_click"
+  
+  # Tryb 2
+  - platform: state
+    entity_id: !input btn_4
+    id: "t2_right"
+  - platform: state
+    entity_id: !input btn_5
+    id: "t2_left"
+  - platform: state
+    entity_id: !input btn_6
+    id: "t2_click"
+
+  # Tryb 3
+  - platform: state
+    entity_id: !input btn_7
+    id: "t3_right"
+  - platform: state
+    entity_id: !input btn_8
+    id: "t3_left"
+  - platform: state
+    entity_id: !input btn_9
+    id: "t3_click"
+
+action:
+  # 1. Pobieramy wartości INPUT do zmiennych
+  - variables:
+      target_1: !input m1_entity
+      logic_1: !input m1_logic
+      target_2: !input m2_entity
+      logic_2: !input m2_logic
+      target_3: !input m3_entity
+      logic_3: !input m3_logic
+      
+      sens: !input sensitivity
+      trig_id: "{{ trigger.id }}"
+
+      # 2. Wyznaczamy AKTYWNE urządzenie i logikę (z filtrem TRIM!)
+      # Używamy | trim, aby usunąć ukryte spacje/entery
+      active_target_raw: >
+        {% if 't1_' in trig_id %} {{ target_1 }}
+        {% elif 't2_' in trig_id %} {{ target_2 }}
+        {% elif 't3_' in trig_id %} {{ target_3 }}
+        {% endif %}
+      active_target: "{{ active_target_raw | trim }}"
+
+      active_logic_raw: >
+        {% if 't1_' in trig_id %} {{ logic_1 }}
+        {% elif 't2_' in trig_id %} {{ logic_2 }}
+        {% elif 't3_' in trig_id %} {{ logic_3 }}
+        {% endif %}
+      active_logic: "{{ active_logic_raw | trim }}"
+
+      # 3. Wyznaczamy kierunek (Jako LICZBĘ INT!)
+      # Używamy | int(0), aby wymusić typ liczbowy
+      direction_raw: >
+        {% if '_right' in trig_id %} 1
+        {% elif '_left' in trig_id %} -1
+        {% else %} 0
+        {% endif %}
+      direction: "{{ direction_raw | int(0) }}"
+      
+      is_click: "{{ '_click' in trig_id }}"
+
+  # 3. Sprawdzamy, czy mamy cel
+  - condition: template
+    value_template: "{{ active_target != None and active_target != '' and active_target != '[]' }}"
+
+  # 4. Wykonujemy akcję
+  - choose:
+      # --- JASNOŚĆ ---
+      - conditions: "{{ active_logic == 'light_brightness' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ is_click }}"
+                sequence:
+                  - service: light.toggle
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click }}"
+                sequence:
+                  - service: light.turn_on
+                    target: { entity_id: "{{ active_target }}" }
+                    data:
+                      # Mnożenie liczb (int) jest bezpieczne
+                      brightness_step_pct: "{{ sens * direction }}"
+
+      # --- TEMPERATURA ---
+      - conditions: "{{ active_logic == 'light_temp' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ is_click }}"
+                sequence:
+                  - service: light.toggle
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click }}"
+                sequence:
+                  - variables:
+                      curr_mireds: "{{ state_attr(active_target, 'color_temp') | default(370) | int }}"
+                      step: "{{ 30 * direction }}"
+                  - service: light.turn_on
+                    target: { entity_id: "{{ active_target }}" }
+                    data:
+                      color_temp: "{{ curr_mireds + step }}"
+
+      # --- GŁOŚNOŚĆ ---
+      - conditions: "{{ active_logic == 'media_volume' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ is_click }}"
+                sequence:
+                  - service: media_player.media_play_pause
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click and direction > 0 }}"
+                sequence:
+                  - service: media_player.volume_up
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click and direction < 0 }}"
+                sequence:
+                  - service: media_player.volume_down
+                    target: { entity_id: "{{ active_target }}" }
+
+      # --- ROLETY ---
+      - conditions: "{{ active_logic == 'cover_position' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ is_click }}"
+                sequence:
+                  - service: cover.stop_cover
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click and direction > 0 }}"
+                sequence:
+                  - service: cover.open_cover
+                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ not is_click and direction < 0 }}"
+                sequence:
+                  - service: cover.close_cover
+                    target: { entity_id: "{{ active_target }}" }
