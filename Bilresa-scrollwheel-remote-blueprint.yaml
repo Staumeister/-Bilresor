@@ -1,9 +1,9 @@
 # IKEA BILRESA Scroll Wheel (E2490, Matter) – blueprint uniwersalny
-# Repo: https://github.com/Staumeister/-Bilresor
+# Repo: https://github.com/staumeister/-bilresor
 blueprint:
   name: "IKEA BILRESA Scroll Wheel – uniwersalny (Matter)"
   author: staumeister
-  source_url: https://raw.githubusercontent.com/Staumeister/-Bilresor/main/Bilresa-scrollwheel-remote-blueprint.yaml
+  source_url: https://raw.githubusercontent.com/staumeister/-Bilresor/main/Bilresa-scrollwheel-remote-blueprint.yaml
   homeassistant:
     min_version: 2024.10.0
   domain: automation
@@ -20,20 +20,18 @@ blueprint:
     `delta`, `mode_no`).
 
 
-    **Źródło obrotu – dwie opcje** (dla każdego kierunku wybierasz encję):
+    **Skąd brać encje pilota – wybierz JEDNĄ opcję na tryb:**
 
-    * **Sensor „Current switch position” (zalecane)** – reakcja na każdy
-      ząbek w czasie rzeczywistym, bez limitu 8 ząbków. Sensory są
-      domyślnie wyłączone – włącz je na stronie urządzenia (sekcja
-      Diagnostyka).
+    * **A) Integracja custom „IKEA BILRESA”** (ha-ikea-bilresa) – w polu
+      „kanał” wybierz encję `event.…_channel_N`. Obrót w czasie
+      rzeczywistym z liczbą ząbków, kliknięcia, przytrzymanie. Encji
+      `switch.…_button_N` i `number.…_dial_N` nie używamy.
 
-    * **Encja event** – działa od razu, ale HA zgłasza obrót dopiero po
-      zatrzymaniu pokrętła (`multi_press_N`), a obroty > 8 ząbków są
-      przez HA odrzucane. Blueprint mnoży krok przez N.
-
-
-    Obsługiwana jest też integracja custom *ha-ikea-bilresa*
-    (`rotate_up` / `rotate_down` z atrybutem `notches`).
+    * **B) Sama integracja Matter** – obrót: sensory „Current switch
+      position (1)…(9)” (domyślnie wyłączone, włącz w Diagnostyce;
+      reakcja na każdy ząbek) albo eventy „Przycisk (1)…(9)” (reakcja
+      dopiero po zatrzymaniu, max 8 ząbków); kliknięcie: event
+      „Przycisk (3/6/9)”.
 
 
     **Mapowanie przycisków** (domyślne nazwy w HA): Button 1–3 = tryb 1,
@@ -46,9 +44,23 @@ blueprint:
       icon: mdi:numeric-1-circle
       collapsed: false
       input:
+        m1_channel:
+          name: "Tryb 1: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 1”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: &channel_source
+            entity:
+              filter:
+                - integration: ikea_bilresa
+                  domain: event
         m1_up:
-          name: "Tryb 1: obrót w prawo – encja"
-          description: "Sensor „Current switch position” (zalecane) albo encja event."
+          name: "Tryb 1: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 1: pozycja 1.
           default: []
           selector: &scroll_source
             entity:
@@ -59,11 +71,13 @@ blueprint:
                   domain: event
                 - domain: event
         m1_down:
-          name: "Tryb 1: obrót w lewo – encja"
+          name: "Tryb 1: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 2."
           default: []
           selector: *scroll_source
         m1_press:
-          name: "Tryb 1: kliknięcie – encja event"
+          name: "Tryb 1: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (3)” z urządzenia Matter."
           default: []
           selector: &press_source
             entity:
@@ -161,17 +175,29 @@ blueprint:
       icon: mdi:numeric-2-circle
       collapsed: true
       input:
+        m2_channel:
+          name: "Tryb 2: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 2”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: *channel_source
         m2_up:
-          name: "Tryb 2: obrót w prawo – encja"
-          description: "Sensor „Current switch position” (zalecane) albo encja event."
+          name: "Tryb 2: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 2: pozycja 4.
           default: []
           selector: *scroll_source
         m2_down:
-          name: "Tryb 2: obrót w lewo – encja"
+          name: "Tryb 2: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 5."
           default: []
           selector: *scroll_source
         m2_press:
-          name: "Tryb 2: kliknięcie – encja event"
+          name: "Tryb 2: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (6)” z urządzenia Matter."
           default: []
           selector: *press_source
         m2_target:
@@ -236,17 +262,29 @@ blueprint:
       icon: mdi:numeric-3-circle
       collapsed: true
       input:
+        m3_channel:
+          name: "Tryb 3: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 3”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: *channel_source
         m3_up:
-          name: "Tryb 3: obrót w prawo – encja"
-          description: "Sensor „Current switch position” (zalecane) albo encja event."
+          name: "Tryb 3: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 3: pozycja 7.
           default: []
           selector: *scroll_source
         m3_down:
-          name: "Tryb 3: obrót w lewo – encja"
+          name: "Tryb 3: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 8."
           default: []
           selector: *scroll_source
         m3_press:
-          name: "Tryb 3: kliknięcie – encja event"
+          name: "Tryb 3: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (9)” z urządzenia Matter."
           default: []
           selector: *press_source
         m3_target:
@@ -359,6 +397,9 @@ variables:
 
 triggers:
   - trigger: state
+    entity_id: !input m1_channel
+    id: "1_channel"
+  - trigger: state
     entity_id: !input m1_up
     id: "1_up"
   - trigger: state
@@ -368,6 +409,9 @@ triggers:
     entity_id: !input m1_press
     id: "1_press"
   - trigger: state
+    entity_id: !input m2_channel
+    id: "2_channel"
+  - trigger: state
     entity_id: !input m2_up
     id: "2_up"
   - trigger: state
@@ -376,6 +420,9 @@ triggers:
   - trigger: state
     entity_id: !input m2_press
     id: "2_press"
+  - trigger: state
+    entity_id: !input m3_channel
+    id: "3_channel"
   - trigger: state
     entity_id: !input m3_up
     id: "3_up"
@@ -405,11 +452,17 @@ conditions:
 actions:
   - variables:
       mode_no: "{{ trigger.id.split('_')[0] | int }}"
-      kind: "{{ trigger.id.split('_')[1] }}"
       cfg: "{{ modes[mode_no - 1] }}"
       target: "{{ cfg.target if cfg.target is string else '' }}"
       dom: "{{ target.split('.')[0] if target else '' }}"
       ev: "{{ trigger.to_state.attributes.get('event_type', '') if trigger.to_state.domain == 'event' else '' }}"
+      # Rodzaj zdarzenia: z event_type (integracja IKEA BILRESA) albo z wejścia.
+      kind: >-
+        {%- set k = trigger.id.split('_')[1] -%}
+        {%- if ev == 'rotate_up' -%}up
+        {%- elif ev == 'rotate_down' -%}down
+        {%- elif k == 'channel' -%}press
+        {%- else -%}{{ k }}{%- endif -%}
       direction: "{{ 1 if kind == 'up' else -1 if kind == 'down' else 0 }}"
       # Liczba ząbków w tym zdarzeniu (sensor = zawsze 1 na ząbek).
       steps: >-

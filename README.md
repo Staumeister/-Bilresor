@@ -24,12 +24,31 @@ Każdy z 3 trybów pokrętła (kropek) steruje **dowolną encją**. Funkcja dobi
 
 Dodatkowo każdy tryb ma **własne akcje**: obrót w prawo / w lewo, kliknięcie pojedyncze, podwójne, potrójne, przytrzymanie i puszczenie po przytrzymaniu. W akcjach dostępne są zmienne: `target`, `direction` (1 / -1), `steps` (liczba ząbków), `delta` (krok × ząbki × kierunek), `mode_no`, `gesture`.
 
-### Konfiguracja
+### Konfiguracja – które encje gdzie?
 
-1. Na stronie urządzenia BILRESA w HA, w sekcji **Diagnostyka**, włącz encje **„Current switch position”** dla endpointów obrotu (domyślnie są wyłączone). To zalecane źródło obrotu.
-2. W blueprincie dla każdego trybu wybierz: encję obrotu w prawo, obrotu w lewo (sensor lub event), encję kliknięcia (event) i sterowaną encję.
-3. Domyślnie w HA: Button 1–3 = tryb 1, 4–6 = tryb 2, 7–9 = tryb 3 (w trójce: obrót, obrót w drugą stronę, kliknięcie). Jeśli kierunek jest odwrotny, zamień encje miejscami.
-4. Kilka świateł naraz? Użyj grupy (pomocnik „Grupa”), a nie kilku encji.
+Dla każdego trybu wybierz **jedną** z dwóch opcji (nie obie naraz).
+
+**Opcja A – masz integrację custom „IKEA BILRESA” ([ha-ikea-bilresa](https://github.com/Vituhlos/ha-ikea-bilresa))** – zalecana
+
+| Pole w blueprincie | Encja |
+|---|---|
+| Tryb 1: kanał | `event.…_channel_1` |
+| Tryb 2: kanał | `event.…_channel_2` |
+| Tryb 3: kanał | `event.…_channel_3` |
+
+Pola opcji B zostaw puste. Encji `switch.…_button_N` (przełącznik zapamiętujący stan po kliknięciu) i `number.…_dial_N` (wirtualne pokrętło 1–100) blueprint nie używa. Jeśli w panelu integracji masz dla tego kanału ustawione własne powiązania (bindings), wyłącz je, żeby ta sama encja nie była sterowana dwa razy.
+
+**Opcja B – sama integracja Matter**
+
+| Pole w blueprincie | Tryb 1 | Tryb 2 | Tryb 3 |
+|---|---|---|---|
+| obrót w prawo | Current switch position (1) | (4) | (7) |
+| obrót w lewo | Current switch position (2) | (5) | (8) |
+| kliknięcie | Przycisk (3) | Przycisk (6) | Przycisk (9) |
+
+Sensory „Current switch position” są w sekcji **Diagnostyka** urządzenia i domyślnie są wyłączone, więc trzeba je włączyć. Zamiast sensorów można użyć eventów „Przycisk (1/2/4/5/7/8)”, ale wtedy reakcja przychodzi dopiero po zatrzymaniu pokrętła, a obrót o więcej niż 8 ząbków jest gubiony. Jeśli kierunek jest odwrotny, zamień encje „w prawo” i „w lewo”.
+
+**Wspólne:** w każdym trybie wybierz **sterowaną encję**. Kilka świateł naraz? Użyj grupy (pomocnik „Grupa”).
 
 ### Jak pilot komunikuje się z HA (research, grudzień 2026)
 
@@ -37,7 +56,7 @@ Dodatkowo każdy tryb ma **własne akcje**: obrót w prawo / w lewo, kliknięcie
 * Integracja Matter w HA tworzy dla endpointów z MultiPress encje event z typami `multi_press_1…N`, gdzie N jest **obcięte do 8**. Zdarzenie przychodzi dopiero **po zatrzymaniu pokrętła** (`MultiPressComplete`). Zdarzenia `MultiPressOngoing` HA ignoruje, a obrót o więcej niż 8 ząbków jest **odrzucany w całości** ([home-assistant/core#159035](https://github.com/home-assistant/core/issues/159035), poprawka w toku).
 * Sensor „Current switch position” zmienia się 0 → 1 → 0 przy każdym ząbku, więc daje reakcję w czasie rzeczywistym i nie ma limitu 8. Tę metodę stosuje większość dopracowanych blueprintów z forum HA.
 * Pilot sam dławi zdarzenia (~0,5 s między paczkami), więc sterowanie zawsze będzie skokowe, nie analogowe.
-* Integracja custom [Vituhlos/ha-ikea-bilresa](https://github.com/Vituhlos/ha-ikea-bilresa) odczytuje `MultiPressOngoing` i wystawia zdarzenia `rotate_up` / `rotate_down` z atrybutem `notches`. Ten blueprint obsługuje również taki format.
+* Integracja custom [Vituhlos/ha-ikea-bilresa](https://github.com/Vituhlos/ha-ikea-bilresa) odczytuje `MultiPressOngoing` i wystawia jedną encję event na kanał (`rotate_up` / `rotate_down` z atrybutem `notches`, `press`, `double_press`, `triple_press`, `hold`, `release`). Blueprint obsługuje ją bezpośrednio (opcja A).
 
 ### Zmiany względem v1
 
