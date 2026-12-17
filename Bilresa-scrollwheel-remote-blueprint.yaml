@@ -1,266 +1,774 @@
+# IKEA BILRESA Scroll Wheel (E2490, Matter) – blueprint uniwersalny
+# Repo: https://github.com/staumeister/-bilresor
 blueprint:
-  name: "IKEA Bilresa Scrollwheel Remote"
-  description: |
-    WYMAGANE: Przypisz encje przycisków (Button 1-9) w sekcji Hardware.
-    
-    Logika:
-    • TRYB 1: Prawy(1), Lewy(2), Klik(3)
-    • TRYB 2: Prawy(4), Lewy(5), Klik(6)
-    • TRYB 3: Prawy(7), Lewy(8), Klik(9)
+  name: "IKEA BILRESA Scroll Wheel – uniwersalny (Matter)"
+  author: staumeister
+  source_url: https://raw.githubusercontent.com/staumeister/-Bilresor/main/Bilresa-scrollwheel-remote-blueprint.yaml
+  homeassistant:
+    min_version: 2024.10.0
   domain: automation
+  description: >-
+    **Wersja 2.0** – jeden blueprint dla dowolnych encji.
+
+    Pokrętło ma 3 tryby (kropki). Każdy tryb steruje **dowolną encją**, a
+    funkcja dobiera się sama do domeny: światło (jasność / temperatura barwy /
+    odcień), media_player (głośność), cover / valve (pozycja), fan (prędkość),
+    climate (temperatura zadana), number / input_number (wartość),
+    select / input_select (następna / poprzednia opcja), counter,
+    switch / input_boolean (wł. / wył.). Dla czegokolwiek innego możesz
+    podpiąć własne akcje (dostępne zmienne: `target`, `direction`, `steps`,
+    `delta`, `mode_no`).
+
+
+    **Skąd brać encje pilota – wybierz JEDNĄ opcję na tryb:**
+
+    * **A) Integracja custom „IKEA BILRESA”** (ha-ikea-bilresa) – w polu
+      „kanał” wybierz encję `event.…_channel_N`. Obrót w czasie
+      rzeczywistym z liczbą ząbków, kliknięcia, przytrzymanie. Encji
+      `switch.…_button_N` i `number.…_dial_N` nie używamy.
+
+    * **B) Sama integracja Matter** – obrót: sensory „Current switch
+      position (1)…(9)” (domyślnie wyłączone, włącz w Diagnostyce;
+      reakcja na każdy ząbek) albo eventy „Przycisk (1)…(9)” (reakcja
+      dopiero po zatrzymaniu, max 8 ząbków); kliknięcie: event
+      „Przycisk (3/6/9)”.
+
+
+    **Mapowanie przycisków** (domyślne nazwy w HA): Button 1–3 = tryb 1,
+    4–6 = tryb 2, 7–9 = tryb 3; w każdej trójce: obrót, obrót w drugą
+    stronę, kliknięcie. Jeśli kierunek jest odwrotny – zamień encje.
   input:
-    # --- TRYB 1 ---
-    m1_entity:
-      name: "Tryb 1: Urządzenie"
-      selector: { entity: {} }
-    m1_logic:
-      name: "Tryb 1: Logika"
-      selector:
-        select:
-          options:
-            - label: "Światło (Jasność +/-)"
-              value: "light_brightness"
-            - label: "Światło (Temp +/-)"
-              value: "light_temp"
-            - label: "Media (Głośność +/-)"
-              value: "media_volume"
-            - label: "Rolety (Otwórz/Zamknij)"
-              value: "cover_position"
-      default: "light_brightness"
 
-    # --- TRYB 2 ---
-    m2_entity:
-      name: "Tryb 2: Urządzenie"
-      default: []
-      selector: { entity: {} }
-    m2_logic:
-      name: "Tryb 2: Logika"
-      selector:
-        select:
-          options:
-            - label: "Światło (Jasność +/-)"
-              value: "light_brightness"
-            - label: "Światło (Temp +/-)"
-              value: "light_temp"
-            - label: "Media (Głośność +/-)"
-              value: "media_volume"
-            - label: "Rolety (Otwórz/Zamknij)"
-              value: "cover_position"
-      default: "media_volume"
+    mode_1:
+      name: "Tryb 1 (kropka 1)"
+      icon: mdi:numeric-1-circle
+      collapsed: false
+      input:
+        m1_channel:
+          name: "Tryb 1: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 1”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: &channel_source
+            entity:
+              filter:
+                - integration: ikea_bilresa
+                  domain: event
+        m1_up:
+          name: "Tryb 1: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 1: pozycja 1.
+          default: []
+          selector: &scroll_source
+            entity:
+              filter:
+                - integration: matter
+                  domain: sensor
+                - integration: matter
+                  domain: event
+                - domain: event
+        m1_down:
+          name: "Tryb 1: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 2."
+          default: []
+          selector: *scroll_source
+        m1_press:
+          name: "Tryb 1: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (3)” z urządzenia Matter."
+          default: []
+          selector: &press_source
+            entity:
+              filter:
+                - domain: event
+        m1_target:
+          name: "Tryb 1: sterowana encja"
+          description: >-
+            Dowolna encja. Kilka świateł? Użyj grupy (pomocnik „Grupa”).
+          default: []
+          selector:
+            entity: {}
+        m1_function:
+          name: "Tryb 1: funkcja pokrętła"
+          default: auto
+          selector: &function_select
+            select:
+              mode: dropdown
+              options:
+                - label: "Automatycznie (wg domeny encji)"
+                  value: auto
+                - label: "Światło: jasność"
+                  value: brightness
+                - label: "Światło: temperatura barwy"
+                  value: color_temp
+                - label: "Światło: odcień (kolor)"
+                  value: hue
+                - label: "Brak (tylko własne akcje)"
+                  value: none
+        m1_step:
+          name: "Tryb 1: wielkość kroku (0 = automatycznie)"
+          description: &step_description >-
+            Jednostka zależy od funkcji: jasność / głośność / pozycja /
+            wentylator – %; temperatura barwy – K; odcień – °;
+            klimatyzacja – °; number – jednostka encji; lista / licznik –
+            liczba pozycji. 0 = domyślnie (jasność 5%, barwa 250 K,
+            odcień 15°, głośność 5%, pozycja 10%, wentylator i klimat oraz
+            number – krok encji, lista / licznik – 1).
+          default: 0
+          selector: &step_select
+            number:
+              min: 0
+              max: 1000
+              step: 0.1
+              mode: box
+        m1_click:
+          name: "Tryb 1: pojedyncze kliknięcie"
+          default: auto
+          selector: &click_select
+            select:
+              options:
+                - label: "Automatycznie (przełącz / play-pauza / stop)"
+                  value: auto
+                - label: "Brak (tylko własna akcja)"
+                  value: none
+        m1_scroll_up_action:
+          name: "Tryb 1: własna akcja – obrót w prawo"
+          description: "Wykonywana dodatkowo (dla każdego zdarzenia obrotu)."
+          default: []
+          selector:
+            action: {}
+        m1_scroll_down_action:
+          name: "Tryb 1: własna akcja – obrót w lewo"
+          default: []
+          selector:
+            action: {}
+        m1_single_action:
+          name: "Tryb 1: własna akcja – pojedyncze kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m1_double_action:
+          name: "Tryb 1: własna akcja – podwójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m1_triple_action:
+          name: "Tryb 1: własna akcja – potrójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m1_long_action:
+          name: "Tryb 1: własna akcja – przytrzymanie"
+          default: []
+          selector:
+            action: {}
+        m1_long_release_action:
+          name: "Tryb 1: własna akcja – puszczenie po przytrzymaniu"
+          default: []
+          selector:
+            action: {}
 
-    # --- TRYB 3 ---
-    m3_entity:
-      name: "Tryb 3: Urządzenie"
-      default: []
-      selector: { entity: {} }
-    m3_logic:
-      name: "Tryb 3: Logika"
-      selector:
-        select:
-          options:
-            - label: "Światło (Jasność +/-)"
-              value: "light_brightness"
-            - label: "Światło (Temp +/-)"
-              value: "light_temp"
-            - label: "Media (Głośność +/-)"
-              value: "media_volume"
-            - label: "Rolety (Otwórz/Zamknij)"
-              value: "cover_position"
-      default: "light_temp"
+    mode_2:
+      name: "Tryb 2 (kropka 2)"
+      icon: mdi:numeric-2-circle
+      collapsed: true
+      input:
+        m2_channel:
+          name: "Tryb 2: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 2”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: *channel_source
+        m2_up:
+          name: "Tryb 2: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 2: pozycja 4.
+          default: []
+          selector: *scroll_source
+        m2_down:
+          name: "Tryb 2: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 5."
+          default: []
+          selector: *scroll_source
+        m2_press:
+          name: "Tryb 2: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (6)” z urządzenia Matter."
+          default: []
+          selector: *press_source
+        m2_target:
+          name: "Tryb 2: sterowana encja"
+          description: >-
+            Dowolna encja. Kilka świateł? Użyj grupy (pomocnik „Grupa”).
+          default: []
+          selector:
+            entity: {}
+        m2_function:
+          name: "Tryb 2: funkcja pokrętła"
+          default: auto
+          selector: *function_select
+        m2_step:
+          name: "Tryb 2: wielkość kroku (0 = automatycznie)"
+          description: *step_description
+          default: 0
+          selector: *step_select
+        m2_click:
+          name: "Tryb 2: pojedyncze kliknięcie"
+          default: auto
+          selector: *click_select
+        m2_scroll_up_action:
+          name: "Tryb 2: własna akcja – obrót w prawo"
+          description: "Wykonywana dodatkowo (dla każdego zdarzenia obrotu)."
+          default: []
+          selector:
+            action: {}
+        m2_scroll_down_action:
+          name: "Tryb 2: własna akcja – obrót w lewo"
+          default: []
+          selector:
+            action: {}
+        m2_single_action:
+          name: "Tryb 2: własna akcja – pojedyncze kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m2_double_action:
+          name: "Tryb 2: własna akcja – podwójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m2_triple_action:
+          name: "Tryb 2: własna akcja – potrójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m2_long_action:
+          name: "Tryb 2: własna akcja – przytrzymanie"
+          default: []
+          selector:
+            action: {}
+        m2_long_release_action:
+          name: "Tryb 2: własna akcja – puszczenie po przytrzymaniu"
+          default: []
+          selector:
+            action: {}
 
-    # --- HARDWARE (Button Mapping) ---
-    btn_1:
-      name: "Button 1 (T1: Prawy)"
-      selector: { entity: { domain: event } }
-    btn_2:
-      name: "Button 2 (T1: Lewo)"
-      selector: { entity: { domain: event } }
-    btn_3:
-      name: "Button 3 (T1: Klik)"
-      selector: { entity: { domain: event } }
+    mode_3:
+      name: "Tryb 3 (kropka 3)"
+      icon: mdi:numeric-3-circle
+      collapsed: true
+      input:
+        m3_channel:
+          name: "Tryb 3: kanał z integracji IKEA BILRESA (opcja A)"
+          description: >-
+            Jeśli masz integrację custom „IKEA BILRESA” (ha-ikea-bilresa):
+            wybierz tu encję „Channel 3”. Jedna encja obsługuje obrót w obie
+            strony i kliknięcia, więc trzech pól poniżej nie wypełniaj.
+          default: []
+          selector: *channel_source
+        m3_up:
+          name: "Tryb 3: obrót w prawo (opcja B – sama integracja Matter)"
+          description: >-
+            Sensor „Current switch position (…)” – zalecane – albo encja
+            event „Przycisk (…)”. Domyślnie tryb 3: pozycja 7.
+          default: []
+          selector: *scroll_source
+        m3_down:
+          name: "Tryb 3: obrót w lewo (opcja B)"
+          description: "Jak wyżej, domyślnie pozycja 8."
+          default: []
+          selector: *scroll_source
+        m3_press:
+          name: "Tryb 3: kliknięcie (opcja B)"
+          description: "Encja event „Przycisk (9)” z urządzenia Matter."
+          default: []
+          selector: *press_source
+        m3_target:
+          name: "Tryb 3: sterowana encja"
+          description: >-
+            Dowolna encja. Kilka świateł? Użyj grupy (pomocnik „Grupa”).
+          default: []
+          selector:
+            entity: {}
+        m3_function:
+          name: "Tryb 3: funkcja pokrętła"
+          default: auto
+          selector: *function_select
+        m3_step:
+          name: "Tryb 3: wielkość kroku (0 = automatycznie)"
+          description: *step_description
+          default: 0
+          selector: *step_select
+        m3_click:
+          name: "Tryb 3: pojedyncze kliknięcie"
+          default: auto
+          selector: *click_select
+        m3_scroll_up_action:
+          name: "Tryb 3: własna akcja – obrót w prawo"
+          description: "Wykonywana dodatkowo (dla każdego zdarzenia obrotu)."
+          default: []
+          selector:
+            action: {}
+        m3_scroll_down_action:
+          name: "Tryb 3: własna akcja – obrót w lewo"
+          default: []
+          selector:
+            action: {}
+        m3_single_action:
+          name: "Tryb 3: własna akcja – pojedyncze kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m3_double_action:
+          name: "Tryb 3: własna akcja – podwójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m3_triple_action:
+          name: "Tryb 3: własna akcja – potrójne kliknięcie"
+          default: []
+          selector:
+            action: {}
+        m3_long_action:
+          name: "Tryb 3: własna akcja – przytrzymanie"
+          default: []
+          selector:
+            action: {}
+        m3_long_release_action:
+          name: "Tryb 3: własna akcja – puszczenie po przytrzymaniu"
+          default: []
+          selector:
+            action: {}
 
-    btn_4:
-      name: "Button 4 (T2: Prawy)"
-      default: []
-      selector: { entity: { domain: event } }
-    btn_5:
-      name: "Button 5 (T2: Lewo)"
-      default: []
-      selector: { entity: { domain: event } }
-    btn_6:
-      name: "Button 6 (T2: Klik)"
-      default: []
-      selector: { entity: { domain: event } }
-
-    btn_7:
-      name: "Button 7 (T3: Prawy)"
-      default: []
-      selector: { entity: { domain: event } }
-    btn_8:
-      name: "Button 8 (T3: Lewo)"
-      default: []
-      selector: { entity: { domain: event } }
-    btn_9:
-      name: "Button 9 (T3: Klik)"
-      default: []
-      selector: { entity: { domain: event } }
-
-    sensitivity:
-      name: "Czułość (%)"
-      default: 10
-      selector:
-        number:
-          min: 1
-          max: 50
-          unit_of_measurement: "%"
+    # Wspólne selektory (kotwice YAML) – sekcja ustawień ogólnych
+    general:
+      name: "Ustawienia ogólne"
+      icon: mdi:tune
+      collapsed: true
+      input:
+        allow_off:
+          name: "Ściemnianie / zwalnianie do zera wyłącza urządzenie"
+          description: >-
+            Wyłączone: światło zatrzyma się na 1%, wentylator na najniższym
+            biegu. Włączone: obrót poniżej minimum wyłącza urządzenie.
+          default: false
+          selector:
+            boolean: {}
+        cycle_select:
+          name: "Listy wyboru: zapętlaj (po ostatniej opcji wraca pierwsza)"
+          default: true
+          selector:
+            boolean: {}
+        light_transition:
+          name: "Światło: czas przejścia"
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 2
+              step: 0.1
+              unit_of_measurement: s
 
 mode: queued
-max: 20
+max: 10
+max_exceeded: silent
 
-trigger:
-  # Tryb 1
-  - platform: state
-    entity_id: !input btn_1
-    id: "t1_right"
-  - platform: state
-    entity_id: !input btn_2
-    id: "t1_left"
-  - platform: state
-    entity_id: !input btn_3
-    id: "t1_click"
-  
-  # Tryb 2
-  - platform: state
-    entity_id: !input btn_4
-    id: "t2_right"
-  - platform: state
-    entity_id: !input btn_5
-    id: "t2_left"
-  - platform: state
-    entity_id: !input btn_6
-    id: "t2_click"
+variables:
+  allow_off: !input allow_off
+  cycle_select: !input cycle_select
+  light_transition: !input light_transition
+  modes:
+    - target: !input m1_target
+      function: !input m1_function
+      step: !input m1_step
+      click: !input m1_click
+    - target: !input m2_target
+      function: !input m2_function
+      step: !input m2_step
+      click: !input m2_click
+    - target: !input m3_target
+      function: !input m3_function
+      step: !input m3_step
+      click: !input m3_click
 
-  # Tryb 3
-  - platform: state
-    entity_id: !input btn_7
-    id: "t3_right"
-  - platform: state
-    entity_id: !input btn_8
-    id: "t3_left"
-  - platform: state
-    entity_id: !input btn_9
-    id: "t3_click"
+triggers:
+  - trigger: state
+    entity_id: !input m1_channel
+    id: "1_channel"
+  - trigger: state
+    entity_id: !input m1_up
+    id: "1_up"
+  - trigger: state
+    entity_id: !input m1_down
+    id: "1_down"
+  - trigger: state
+    entity_id: !input m1_press
+    id: "1_press"
+  - trigger: state
+    entity_id: !input m2_channel
+    id: "2_channel"
+  - trigger: state
+    entity_id: !input m2_up
+    id: "2_up"
+  - trigger: state
+    entity_id: !input m2_down
+    id: "2_down"
+  - trigger: state
+    entity_id: !input m2_press
+    id: "2_press"
+  - trigger: state
+    entity_id: !input m3_channel
+    id: "3_channel"
+  - trigger: state
+    entity_id: !input m3_up
+    id: "3_up"
+  - trigger: state
+    entity_id: !input m3_down
+    id: "3_down"
+  - trigger: state
+    entity_id: !input m3_press
+    id: "3_press"
 
-action:
-  # 1. Pobieramy wartości INPUT do zmiennych
-  - variables:
-      target_1: !input m1_entity
-      logic_1: !input m1_logic
-      target_2: !input m2_entity
-      logic_2: !input m2_logic
-      target_3: !input m3_entity
-      logic_3: !input m3_logic
-      
-      sens: !input sensitivity
-      trig_id: "{{ trigger.id }}"
-
-      # 2. Wyznaczamy AKTYWNE urządzenie i logikę (z filtrem TRIM!)
-      # Używamy | trim, aby usunąć ukryte spacje/entery
-      active_target_raw: >
-        {% if 't1_' in trig_id %} {{ target_1 }}
-        {% elif 't2_' in trig_id %} {{ target_2 }}
-        {% elif 't3_' in trig_id %} {{ target_3 }}
-        {% endif %}
-      active_target: "{{ active_target_raw | trim }}"
-
-      active_logic_raw: >
-        {% if 't1_' in trig_id %} {{ logic_1 }}
-        {% elif 't2_' in trig_id %} {{ logic_2 }}
-        {% elif 't3_' in trig_id %} {{ logic_3 }}
-        {% endif %}
-      active_logic: "{{ active_logic_raw | trim }}"
-
-      # 3. Wyznaczamy kierunek (Jako LICZBĘ INT!)
-      # Używamy | int(0), aby wymusić typ liczbowy
-      direction_raw: >
-        {% if '_right' in trig_id %} 1
-        {% elif '_left' in trig_id %} -1
-        {% else %} 0
-        {% endif %}
-      direction: "{{ direction_raw | int(0) }}"
-      
-      is_click: "{{ '_click' in trig_id }}"
-
-  # 3. Sprawdzamy, czy mamy cel
+conditions:
+  # Odrzucamy "duchy": restart HA, utrata/powrót połączenia, zmiany samych atrybutów.
   - condition: template
-    value_template: "{{ active_target != None and active_target != '' and active_target != '[]' }}"
+    value_template: >-
+      {%- set f = trigger.from_state -%}
+      {%- set t = trigger.to_state -%}
+      {%- if f is none or t is none
+            or t.state in ['unknown', 'unavailable']
+            or f.state == 'unavailable' -%}
+        false
+      {%- elif t.domain == 'sensor' -%}
+        {{ (t.state | int(0)) > 0 and (f.state | int(-1)) == 0 }}
+      {%- else -%}
+        {{ t.state != f.state }}
+      {%- endif -%}
 
-  # 4. Wykonujemy akcję
+actions:
+  - variables:
+      mode_no: "{{ trigger.id.split('_')[0] | int }}"
+      cfg: "{{ modes[mode_no - 1] }}"
+      target: "{{ cfg.target if cfg.target is string else '' }}"
+      dom: "{{ target.split('.')[0] if target else '' }}"
+      ev: "{{ trigger.to_state.attributes.get('event_type', '') if trigger.to_state.domain == 'event' else '' }}"
+      # Rodzaj zdarzenia: z event_type (integracja IKEA BILRESA) albo z wejścia.
+      kind: >-
+        {%- set k = trigger.id.split('_')[1] -%}
+        {%- if ev == 'rotate_up' -%}up
+        {%- elif ev == 'rotate_down' -%}down
+        {%- elif k == 'channel' -%}press
+        {%- else -%}{{ k }}{%- endif -%}
+      direction: "{{ 1 if kind == 'up' else -1 if kind == 'down' else 0 }}"
+      # Liczba ząbków w tym zdarzeniu (sensor = zawsze 1 na ząbek).
+      steps: >-
+        {%- set a = trigger.to_state.attributes -%}
+        {%- if trigger.to_state.domain != 'event' -%}1
+        {%- elif a.get('notches') is not none -%}{{ a.get('notches') | int(1) }}
+        {%- elif ev.startswith('multi_press_') -%}{{ ev[12:] | int(1) }}
+        {%- elif a.get('totalNumberOfPressesCounted') is not none -%}{{ a.get('totalNumberOfPressesCounted') | int(1) }}
+        {%- else -%}1{%- endif -%}
+      gesture: >-
+        {%- if ev in ['multi_press_1', 'press'] -%}single
+        {%- elif ev in ['multi_press_2', 'double_press'] -%}double
+        {%- elif ev in ['multi_press_3', 'triple_press'] -%}triple
+        {%- elif ev in ['long_press', 'hold'] -%}long
+        {%- elif ev in ['long_release', 'release'] -%}long_release
+        {%- else -%}none{%- endif -%}
+      func: >-
+        {%- set f = cfg.function -%}
+        {%- if not target -%}none
+        {%- elif f in ['brightness', 'color_temp', 'hue'] -%}{{ f if dom == 'light' else 'none' }}
+        {%- elif f == 'none' -%}none
+        {%- else -%}
+          {{ {'light': 'brightness', 'media_player': 'volume', 'cover': 'cover',
+              'valve': 'valve', 'fan': 'fan', 'climate': 'climate',
+              'number': 'number', 'input_number': 'number',
+              'select': 'select', 'input_select': 'select', 'counter': 'counter',
+              'switch': 'onoff', 'input_boolean': 'onoff'}.get(dom, 'none') }}
+        {%- endif -%}
+      step: >-
+        {%- set s = cfg.step | float(0) -%}
+        {%- if s > 0 -%}{{ s }}
+        {%- elif func == 'brightness' -%}5
+        {%- elif func == 'color_temp' -%}250
+        {%- elif func == 'hue' -%}15
+        {%- elif func in ['volume'] -%}5
+        {%- elif func in ['cover', 'valve'] -%}10
+        {%- elif func == 'fan' -%}{{ state_attr(target, 'percentage_step') | float(10) }}
+        {%- elif func == 'climate' -%}{{ state_attr(target, 'target_temp_step') | float(0.5) }}
+        {%- elif func == 'number' -%}{{ state_attr(target, 'step') | float(1) }}
+        {%- else -%}1{%- endif -%}
+      delta: "{{ step | float * steps | int * direction | int }}"
+
   - choose:
-      # --- JASNOŚĆ ---
-      - conditions: "{{ active_logic == 'light_brightness' }}"
+      # =====================================================================
+      # OBRÓT
+      # =====================================================================
+      - conditions: "{{ kind in ['up', 'down'] }}"
         sequence:
           - choose:
-              - conditions: "{{ is_click }}"
-                sequence:
-                  - service: light.toggle
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click }}"
-                sequence:
-                  - service: light.turn_on
-                    target: { entity_id: "{{ active_target }}" }
-                    data:
-                      # Mnożenie liczb (int) jest bezpieczne
-                      brightness_step_pct: "{{ sens * direction }}"
-
-      # --- TEMPERATURA ---
-      - conditions: "{{ active_logic == 'light_temp' }}"
-        sequence:
-          - choose:
-              - conditions: "{{ is_click }}"
-                sequence:
-                  - service: light.toggle
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click }}"
+              # ---- Światło: jasność ----
+              - conditions: "{{ func == 'brightness' }}"
                 sequence:
                   - variables:
-                      curr_mireds: "{{ state_attr(active_target, 'color_temp') | default(370) | int }}"
-                      step: "{{ 30 * direction }}"
-                  - service: light.turn_on
-                    target: { entity_id: "{{ active_target }}" }
+                      is_on: "{{ is_state(target, 'on') }}"
+                      cur: "{{ (state_attr(target, 'brightness') | int(0)) / 2.55 if is_on else 0 }}"
+                      new: "{{ ([[cur + delta | float, 0] | max, 100] | min) | round(0) | int }}"
+                  - choose:
+                      - conditions: "{{ new >= 1 }}"
+                        sequence:
+                          - action: light.turn_on
+                            target:
+                              entity_id: "{{ target }}"
+                            data:
+                              brightness_pct: "{{ new }}"
+                              transition: "{{ light_transition }}"
+                      - conditions: "{{ is_on and allow_off }}"
+                        sequence:
+                          - action: light.turn_off
+                            target:
+                              entity_id: "{{ target }}"
+                            data:
+                              transition: "{{ light_transition }}"
+                      - conditions: "{{ is_on }}"
+                        sequence:
+                          - action: light.turn_on
+                            target:
+                              entity_id: "{{ target }}"
+                            data:
+                              brightness_pct: 1
+                              transition: "{{ light_transition }}"
+
+              # ---- Światło: temperatura barwy (K) ----
+              - conditions: "{{ func == 'color_temp' and is_state(target, 'on') }}"
+                sequence:
+                  - variables:
+                      kmin: "{{ state_attr(target, 'min_color_temp_kelvin') | int(2000) }}"
+                      kmax: "{{ state_attr(target, 'max_color_temp_kelvin') | int(6500) }}"
+                      cur: "{{ state_attr(target, 'color_temp_kelvin') | int((kmin + kmax) // 2) }}"
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ target }}"
                     data:
-                      color_temp: "{{ curr_mireds + step }}"
+                      color_temp_kelvin: "{{ [[cur + delta | float, kmin] | max, kmax] | min | int }}"
+                      transition: "{{ light_transition }}"
 
-      # --- GŁOŚNOŚĆ ---
-      - conditions: "{{ active_logic == 'media_volume' }}"
-        sequence:
-          - choose:
-              - conditions: "{{ is_click }}"
+              # ---- Światło: odcień ----
+              - conditions: "{{ func == 'hue' and is_state(target, 'on') }}"
                 sequence:
-                  - service: media_player.media_play_pause
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click and direction > 0 }}"
-                sequence:
-                  - service: media_player.volume_up
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click and direction < 0 }}"
-                sequence:
-                  - service: media_player.volume_down
-                    target: { entity_id: "{{ active_target }}" }
+                  - variables:
+                      hs: "{{ state_attr(target, 'hs_color') or [0, 100] }}"
+                      sat: "{{ hs[1] | float(100) if hs[1] | float(0) >= 20 else 100 }}"
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ target }}"
+                    data:
+                      hs_color: "{{ [((hs[0] | float(0) + delta | float) % 360) | round(1), sat] }}"
+                      transition: "{{ light_transition }}"
 
-      # --- ROLETY ---
-      - conditions: "{{ active_logic == 'cover_position' }}"
-        sequence:
+              # ---- Media: głośność ----
+              - conditions: "{{ func == 'volume' }}"
+                sequence:
+                  - if:
+                      - "{{ state_attr(target, 'volume_level') is number }}"
+                    then:
+                      - action: media_player.volume_set
+                        target:
+                          entity_id: "{{ target }}"
+                        data:
+                          volume_level: >-
+                            {{ ([[state_attr(target, 'volume_level') + delta | float / 100, 0] | max, 1] | min) | round(2) }}
+                    else:
+                      - repeat:
+                          count: "{{ steps }}"
+                          sequence:
+                            - action: "media_player.volume_{{ 'up' if direction > 0 else 'down' }}"
+                              target:
+                                entity_id: "{{ target }}"
+
+              # ---- Rolety / zawory: pozycja ----
+              - conditions: "{{ func in ['cover', 'valve'] }}"
+                sequence:
+                  - if:
+                      - "{{ state_attr(target, 'current_position') is number }}"
+                    then:
+                      - action: "{{ func }}.set_{{ func }}_position"
+                        target:
+                          entity_id: "{{ target }}"
+                        data:
+                          position: >-
+                            {{ ([[state_attr(target, 'current_position') + delta | float, 0] | max, 100] | min) | int }}
+                    else:
+                      - action: "{{ func }}.{{ 'open' if direction > 0 else 'close' }}_{{ func }}"
+                        target:
+                          entity_id: "{{ target }}"
+
+              # ---- Wentylator: prędkość ----
+              - conditions: "{{ func == 'fan' }}"
+                sequence:
+                  - variables:
+                      is_on: "{{ is_state(target, 'on') }}"
+                      cur: "{{ state_attr(target, 'percentage') | float(0) if is_on else 0 }}"
+                      new: "{{ ([[cur + delta | float, 0] | max, 100] | min) | round(0) | int }}"
+                  - choose:
+                      - conditions: "{{ new > 0 }}"
+                        sequence:
+                          - action: fan.set_percentage
+                            target:
+                              entity_id: "{{ target }}"
+                            data:
+                              percentage: "{{ new }}"
+                      - conditions: "{{ is_on and allow_off }}"
+                        sequence:
+                          - action: fan.turn_off
+                            target:
+                              entity_id: "{{ target }}"
+                      - conditions: "{{ is_on }}"
+                        sequence:
+                          - action: fan.set_percentage
+                            target:
+                              entity_id: "{{ target }}"
+                            data:
+                              percentage: "{{ [step | float, 1] | max | round(0) | int }}"
+
+              # ---- Klimat: temperatura zadana ----
+              - conditions: "{{ func == 'climate' and state_attr(target, 'temperature') is number }}"
+                sequence:
+                  - action: climate.set_temperature
+                    target:
+                      entity_id: "{{ target }}"
+                    data:
+                      temperature: >-
+                        {% set lo = state_attr(target, 'min_temp') | float(5) %}
+                        {% set hi = state_attr(target, 'max_temp') | float(35) %}
+                        {{ ([[state_attr(target, 'temperature') + delta | float, lo] | max, hi] | min) | round(1) }}
+
+              # ---- number / input_number ----
+              - conditions: "{{ func == 'number' and states(target) | is_number }}"
+                sequence:
+                  - action: "{{ dom }}.set_value"
+                    target:
+                      entity_id: "{{ target }}"
+                    data:
+                      value: >-
+                        {% set lo = state_attr(target, 'min') | float(-1000000) %}
+                        {% set hi = state_attr(target, 'max') | float(1000000) %}
+                        {{ ([[states(target) | float + delta | float, lo] | max, hi] | min) | round(4) }}
+
+              # ---- select / input_select ----
+              - conditions: "{{ func == 'select' }}"
+                sequence:
+                  - repeat:
+                      count: "{{ [(step | int(1)), 1] | max * steps | int }}"
+                      sequence:
+                        - action: "{{ dom }}.select_{{ 'next' if direction > 0 else 'previous' }}"
+                          target:
+                            entity_id: "{{ target }}"
+                          data:
+                            cycle: "{{ cycle_select }}"
+
+              # ---- counter ----
+              - conditions: "{{ func == 'counter' }}"
+                sequence:
+                  - repeat:
+                      count: "{{ [(step | int(1)), 1] | max * steps | int }}"
+                      sequence:
+                        - action: "counter.{{ 'increment' if direction > 0 else 'decrement' }}"
+                          target:
+                            entity_id: "{{ target }}"
+
+              # ---- switch / input_boolean ----
+              - conditions: "{{ func == 'onoff' }}"
+                sequence:
+                  - action: "homeassistant.turn_{{ 'on' if direction > 0 else 'off' }}"
+                    target:
+                      entity_id: "{{ target }}"
+
+          # Własne akcje obrotu
           - choose:
-              - conditions: "{{ is_click }}"
-                sequence:
-                  - service: cover.stop_cover
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click and direction > 0 }}"
-                sequence:
-                  - service: cover.open_cover
-                    target: { entity_id: "{{ active_target }}" }
-              - conditions: "{{ not is_click and direction < 0 }}"
-                sequence:
-                  - service: cover.close_cover
-                    target: { entity_id: "{{ active_target }}" }
+              - conditions: "{{ mode_no == 1 and kind == 'up' }}"
+                sequence: !input m1_scroll_up_action
+              - conditions: "{{ mode_no == 1 and kind == 'down' }}"
+                sequence: !input m1_scroll_down_action
+              - conditions: "{{ mode_no == 2 and kind == 'up' }}"
+                sequence: !input m2_scroll_up_action
+              - conditions: "{{ mode_no == 2 and kind == 'down' }}"
+                sequence: !input m2_scroll_down_action
+              - conditions: "{{ mode_no == 3 and kind == 'up' }}"
+                sequence: !input m3_scroll_up_action
+              - conditions: "{{ mode_no == 3 and kind == 'down' }}"
+                sequence: !input m3_scroll_down_action
+      # =====================================================================
+      # KLIKNIĘCIE
+      # =====================================================================
+      - conditions: "{{ kind == 'press' and gesture != 'none' }}"
+        sequence:
+          - if:
+              - "{{ gesture == 'single' and cfg.click == 'auto' and target != '' }}"
+            then:
+              - choose:
+                  - conditions: "{{ dom == 'media_player' }}"
+                    sequence:
+                      - action: media_player.media_play_pause
+                        target:
+                          entity_id: "{{ target }}"
+                  - conditions: "{{ dom in ['cover', 'valve'] and states(target) in ['opening', 'closing'] }}"
+                    sequence:
+                      - action: "{{ dom }}.stop_{{ dom }}"
+                        target:
+                          entity_id: "{{ target }}"
+                  - conditions: "{{ dom in ['button', 'input_button'] }}"
+                    sequence:
+                      - action: "{{ dom }}.press"
+                        target:
+                          entity_id: "{{ target }}"
+                  - conditions: "{{ dom in ['scene', 'script'] }}"
+                    sequence:
+                      - action: "{{ dom }}.turn_on"
+                        target:
+                          entity_id: "{{ target }}"
+                  - conditions: >-
+                      {{ dom in ['light', 'switch', 'input_boolean', 'fan', 'cover', 'valve',
+                                 'climate', 'humidifier', 'siren', 'automation', 'group'] }}
+                    sequence:
+                      - action: homeassistant.toggle
+                        target:
+                          entity_id: "{{ target }}"
+
+          # Własne akcje kliknięć
+          - choose:
+              - conditions: "{{ mode_no == 1 and gesture == 'single' }}"
+                sequence: !input m1_single_action
+              - conditions: "{{ mode_no == 1 and gesture == 'double' }}"
+                sequence: !input m1_double_action
+              - conditions: "{{ mode_no == 1 and gesture == 'triple' }}"
+                sequence: !input m1_triple_action
+              - conditions: "{{ mode_no == 1 and gesture == 'long' }}"
+                sequence: !input m1_long_action
+              - conditions: "{{ mode_no == 1 and gesture == 'long_release' }}"
+                sequence: !input m1_long_release_action
+              - conditions: "{{ mode_no == 2 and gesture == 'single' }}"
+                sequence: !input m2_single_action
+              - conditions: "{{ mode_no == 2 and gesture == 'double' }}"
+                sequence: !input m2_double_action
+              - conditions: "{{ mode_no == 2 and gesture == 'triple' }}"
+                sequence: !input m2_triple_action
+              - conditions: "{{ mode_no == 2 and gesture == 'long' }}"
+                sequence: !input m2_long_action
+              - conditions: "{{ mode_no == 2 and gesture == 'long_release' }}"
+                sequence: !input m2_long_release_action
+              - conditions: "{{ mode_no == 3 and gesture == 'single' }}"
+                sequence: !input m3_single_action
+              - conditions: "{{ mode_no == 3 and gesture == 'double' }}"
+                sequence: !input m3_double_action
+              - conditions: "{{ mode_no == 3 and gesture == 'triple' }}"
+                sequence: !input m3_triple_action
+              - conditions: "{{ mode_no == 3 and gesture == 'long' }}"
+                sequence: !input m3_long_action
+              - conditions: "{{ mode_no == 3 and gesture == 'long_release' }}"
+                sequence: !input m3_long_release_action
